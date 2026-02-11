@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Timeless">
+  <meta name="theme-color" content="#1a1a2e">
+  <title>Timeless</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- SET screen -->
+  <div id="screen-set" class="screen">
+    <h1>Timeless</h1>
+
+    <div class="quick-select">
+      <button class="quick-btn" data-minutes="5">5 min</button>
+      <button class="quick-btn" data-minutes="15">15 min</button>
+      <button class="quick-btn" data-minutes="25">25 min</button>
+      <button class="quick-btn" data-minutes="45">45 min</button>
+      <button class="quick-btn" data-minutes="60">60 min</button>
+    </div>
+
+    <div class="custom-input-group">
+      <input type="number" id="custom-minutes" class="custom-input"
+             min="1" max="1440" placeholder="—" inputmode="numeric">
+      <span class="custom-label">minutes</span>
+    </div>
+
+    <div id="end-time" class="end-time"></div>
+
+    <button id="btn-start" class="btn-start" disabled>Start</button>
+
+    <div id="permission-banner" class="permission-banner"></div>
+  </div>
+
+  <!-- RUNNING screen -->
+  <div id="screen-running" class="screen">
+    <p class="running-message">Take your time.</p>
+    <button id="btn-cancel" class="btn-cancel">Cancel</button>
+  </div>
+
+  <!-- DONE screen -->
+  <div id="screen-done" class="screen">
+    <p class="done-message">On to the next thing.</p>
+    <button id="btn-reset" class="btn-reset">Reset</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
