@@ -13,6 +13,10 @@
   const btnReset = document.getElementById('btn-reset');
   const permissionBanner = document.getElementById('permission-banner');
 
+  // ---- Push Backend Config ----
+  const PUSH_BACKEND_URL = 'https://timeless-timer-push.nathan-t-guzman.workers.dev';
+  const VAPID_PUBLIC_KEY = 'BGE4Le6DNKyb4ZsNBNd5w9y4-IQQ3a2EY69KL8eofF7YGdmS5iNO_PS2cGOQwyi3AMkhLkUrhaa21S9AsDYX9uQ';
+
   // ---- State ----
   let selectedMinutes = null;
   let targetTime = null;
@@ -21,6 +25,8 @@
   let audioCtx = null;
   let chimeBuffer = null;
   let wakeLock = null;
+  let pushSubscription = null;
+  let serverTimerEndpoint = null;
 
   // ---- Screens ----
   function showScreen(screen) {
@@ -188,8 +194,76 @@
     }
   }
 
+  // ---- Push Subscription ----
+  function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; i++) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  }
+
+  async function subscribeToPush() {
+    if (!('PushManager' in window) || !navigator.serviceWorker) return null;
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+        });
+      }
+      return subscription;
+    } catch (err) {
+      console.warn('Push subscription failed:', err);
+      return null;
+    }
+  }
+
+  async function registerServerTimer(subscription, targetTimeMs) {
+    try {
+      const response = await fetch(`${PUSH_BACKEND_URL}/timer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subscription: subscription.toJSON(),
+          targetTime: targetTimeMs,
+        }),
+      });
+      if (response.ok) {
+        serverTimerEndpoint = subscription.endpoint;
+        localStorage.setItem('timeless_server_endpoint', subscription.endpoint);
+        return true;
+      }
+      console.warn('Server timer registration failed:', response.status);
+      return false;
+    } catch (err) {
+      console.warn('Server timer registration failed:', err);
+      return false;
+    }
+  }
+
+  async function cancelServerTimer() {
+    if (!serverTimerEndpoint) return;
+    try {
+      await fetch(`${PUSH_BACKEND_URL}/timer`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint: serverTimerEndpoint }),
+      });
+    } catch (err) {
+      console.warn('Server timer cancellation failed:', err);
+    }
+    serverTimerEndpoint = null;
+    localStorage.removeItem('timeless_server_endpoint');
+  }
+
   // ---- Timer Logic ----
-  function startTimer() {
+  async function startTimer() {
     const durationMs = selectedMinutes * 60 * 1000;
     targetTime = Date.now() + durationMs;
     localStorage.setItem('timeless_target', targetTime.toString());
@@ -201,6 +275,17 @@
 
     // Check every 15 seconds for timer completion (handles background throttling)
     checkInterval = setInterval(checkTimer, 15000);
+
+    // Register server-side push timer (non-blocking fallback)
+    try {
+      const sub = await subscribeToPush();
+      if (sub) {
+        pushSubscription = sub;
+        registerServerTimer(sub, targetTime);
+      }
+    } catch (e) {
+      console.warn('Server push timer setup failed, using local fallback:', e);
+    }
   }
 
   function checkTimer() {
@@ -215,6 +300,8 @@
     checkInterval = null;
     targetTime = null;
     localStorage.removeItem('timeless_target');
+    localStorage.removeItem('timeless_server_endpoint');
+    serverTimerEndpoint = null;
     releaseWakeLock();
 
     showScreen(screenDone);
@@ -228,6 +315,8 @@
     targetTime = null;
     localStorage.removeItem('timeless_target');
     releaseWakeLock();
+
+    cancelServerTimer();
 
     showScreen(screenSet);
     startEndTimePreviewUpdater();
@@ -262,6 +351,7 @@
 
     if (Date.now() >= t) {
       localStorage.removeItem('timeless_target');
+      localStorage.removeItem('timeless_server_endpoint');
       showScreen(screenDone);
       playChime();
       showNotification();
@@ -269,6 +359,7 @@
     }
 
     targetTime = t;
+    serverTimerEndpoint = localStorage.getItem('timeless_server_endpoint');
     showScreen(screenRunning);
     requestWakeLock();
     checkInterval = setInterval(checkTimer, 15000);
@@ -286,7 +377,7 @@
     const permStatus = await ensureNotificationPermission();
     updatePermissionBanner(permStatus);
 
-    startTimer();
+    await startTimer();
   });
 
   btnCancel.addEventListener('click', cancelTimer);

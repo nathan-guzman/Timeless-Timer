@@ -1,4 +1,4 @@
-const CACHE_NAME = 'timeless-v1';
+const CACHE_NAME = 'timeless-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -29,6 +29,31 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request))
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let data = { title: 'Timeless', body: 'On to the next thing', tag: 'timeless-done' };
+
+  if (event.data) {
+    try {
+      const payload = event.data.json();
+      data.title = payload.title || data.title;
+      data.body = payload.body || data.body;
+      data.tag = payload.tag || data.tag;
+    } catch (e) {
+      // Use defaults
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: './icons/icon-192.png',
+      badge: './icons/icon-192.png',
+      tag: data.tag,
+      renotify: true
+    })
   );
 });
 

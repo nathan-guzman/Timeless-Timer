@@ -1,0 +1,15 @@
+name = "timeless-timer-push"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+VAPID_SUBJECT = "mailto:timeless@example.com"
+
+[[durable_objects.bindings]]
+name = "TIMER_DO"
+class_name = "TimerDurableObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TimerDurableObject"]
